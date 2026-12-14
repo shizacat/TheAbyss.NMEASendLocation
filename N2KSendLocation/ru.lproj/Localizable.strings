@@ -47,7 +47,7 @@
 "app_description" = "
 NMEASendLocation - приложение для отправки GPS координат, текущей скорости и курса относительно грунта (CoG) через WiFi по протоколу NMEA 0183. Оно может замнеить USB GPS приемник.
 
-*Версия: 1.1*
+*Версия: 1.2*
 
 [Репозиторий проекта](https://github.com/shizacat/TheAbyss.NMEASendLocation)
 
