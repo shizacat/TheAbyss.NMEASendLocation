@@ -20,6 +20,7 @@ enum ConnectionStatus: String {
 class LocationSender: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let locationManager = CLLocationManager()
     private var connection: NWConnection?
+    private var reconnectWork: DispatchWorkItem?
     private var timer: Timer?
     private var manualSendInProgress = false
     private var lastHeadingUpdate = Date.distantPast
@@ -121,41 +122,51 @@ class LocationSender: NSObject, ObservableObject, CLLocationManagerDelegate {
         locationManager.stopUpdatingLocation()
         locationManager.startUpdatingHeading()
 
+        reconnectWork?.cancel()
+        reconnectWork = nil
+
+        connection?.stateUpdateHandler = nil
         connection?.cancel()
+        connection = nil
         isSending = false
         timer?.invalidate()
         timer = nil
     }
     
     private func setupConnection() {
+        reconnectWork?.cancel()
+        reconnectWork = nil
+
         // Reset errors
-        DispatchQueue.main.async { [weak self] in
-            self?.lastErrors.removeAll()
-        }
+        lastErrors.removeAll()
         
-        connection = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: UInt16(port))!, using: .udp)
-        connection?.stateUpdateHandler = { [weak self] newState in
+        connection?.stateUpdateHandler = nil
+        connection?.cancel()
+        
+        let conn = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: UInt16(port))!, using: .udp)
+        connection = conn
+        conn.stateUpdateHandler = { [weak self] newState in
             DispatchQueue.main.async {
+                guard let self, self.connection === conn else { return }
                 switch newState {
                 case .ready:
-                    self?.connectionStatus = .connected
-                    self?.isSending = true
+                    self.connectionStatus = .connected
+                    self.isSending = true
                 case .failed(let error):
-                    self?.connectionStatus = .failed
-                    self?.addError("Connection failed: \(error.localizedDescription)")
-                    self?.attemptReconnect()
+                    self.connectionStatus = .failed
+                    self.addError("Connection failed: \(error.localizedDescription)")
+                    self.attemptReconnect()
                 case .cancelled:
-                    self?.connectionStatus = .disconnected
+                    self.connectionStatus = .disconnected
                 case .waiting(let error):
-                    self?.addError("Connection failed: \(error.localizedDescription)")
-                    self?.connectionStatus = .disconnected
-                    self?.attemptReconnect()
+                    self.addError("Connection failed: \(error.localizedDescription)")
+                    self.connectionStatus = .disconnected
                 default:
-                    self?.connectionStatus = .connecting
+                    self.connectionStatus = .connecting
                 }
             }
         }
-        connection?.start(queue: .global())
+        conn.start(queue: .global())
     }
     
     private func attemptReconnect() {
@@ -163,9 +174,12 @@ class LocationSender: NSObject, ObservableObject, CLLocationManagerDelegate {
         
         addError("Attempting to reconnect...")
         
-        DispatchQueue.global().asyncAfter(deadline: .now() + reconnectDelay) { [weak self] in
+        reconnectWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
             self?.setupConnection()
         }
+        reconnectWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + reconnectDelay, execute: work)
     }
     
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
