@@ -42,12 +42,18 @@
 "heading_type_magnetic" = "Magnetic";
 "heading_type_true" = "True";
 
+/* NMEA Settings */
+"nmea_settings_header" = "NMEA settings";
+"nmea_line_ending_label" = "Line ending";
+"nmea_line_ending_crlf" = "CRLF (\\r\\n) — Standard";
+"nmea_line_ending_lf" = "LF (\\n)";
+
 /* Info View */
 "app_info_title" = "App Info";
 "app_description" = "
 NMEASendLocation - this app sends GPS coordinates, current speed and course over ground via WiFi using NMEA 0183 protocol. It can replace a USB GPS receiver.
 
-*Version: 1.2*
+*Version: 1.3*
 
 [Project repository](https://github.com/shizacat/TheAbyss.NMEASendLocation)
 

@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage("timerInterval") private var timerInterval = 3
     @AppStorage("headingEnabled") private var headingEnabled = false
     @AppStorage("headingType") private var headingType: HeadingType = .true
+    @AppStorage("nmeaLineEnding") private var nmeaLineEnding: NMEALineEnding = .crlf
     @Environment(\.dismiss) private var dismiss
     
     var body: some View {
@@ -86,6 +87,16 @@ struct SettingsView: View {
                         Text(NSLocalizedString("timer_interval_10s", comment: "10 seconds interval")).tag(10)
                     }
                     .disabled(!timerEnabled)
+                }
+
+                Section(header: Text(NSLocalizedString("nmea_settings_header", comment: "NMEA settings section header"))
+                    .font(.headline)
+                    .textCase(.none)
+                ) {
+                    Picker(selection: $nmeaLineEnding, label: Text(NSLocalizedString("nmea_line_ending_label", comment: "NMEA line ending picker label"))) {
+                        Text(NSLocalizedString("nmea_line_ending_crlf", comment: "CRLF line ending")).tag(NMEALineEnding.crlf)
+                        Text(NSLocalizedString("nmea_line_ending_lf", comment: "LF line ending")).tag(NMEALineEnding.lf)
+                    }
                 }
             }
             .navigationTitle(NSLocalizedString("settings_title", comment: "App settings screen title"))

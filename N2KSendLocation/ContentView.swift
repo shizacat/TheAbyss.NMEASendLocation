@@ -31,6 +31,7 @@ class LocationSender: NSObject, ObservableObject, CLLocationManagerDelegate {
     @AppStorage("timerInterval") var timerInterval = 1
     @AppStorage("headingEnabled") var headingEnabled = false
     @AppStorage("headingType") var headingType: HeadingType = .true
+    @AppStorage("nmeaLineEnding") var nmeaLineEnding: NMEALineEnding = .crlf
     @Published var isSending = false
     @Published var lastSentCoordinates = ""
     @Published var lastSentTime: Date?
@@ -241,9 +242,8 @@ class LocationSender: NSObject, ObservableObject, CLLocationManagerDelegate {
         
         // Send all messages
         let messages = [gprmcMessage, gpggaMessage, gpvtgMessage]
-        for var message in messages {
-            let checksum = message.utf8.reduce(0) { $0 ^ UInt8($1) }
-            message = "$\(message)*\(String(format: "%02X", checksum))\n"
+        for body in messages {
+            let message = NMEAFormatter.formatSentence(body, lineEnding: nmeaLineEnding)
             connection?.send(content: message.data(using: .utf8), completion: .contentProcessed({ [weak self] error in
                 DispatchQueue.main.async {
                     if let error = error {
@@ -279,9 +279,8 @@ class LocationSender: NSObject, ObservableObject, CLLocationManagerDelegate {
             headingValue = newHeading.trueHeading
         }
         
-        let checksum = message.utf8.reduce(0) { $0 ^ UInt8($1) }
-        message = "$\(message)*\(String(format: "%02X", checksum))\n"
-        connection?.send(content: message.data(using: .utf8), completion: .contentProcessed({ [weak self] error in
+        let formattedMessage = NMEAFormatter.formatSentence(message, lineEnding: nmeaLineEnding)
+        connection?.send(content: formattedMessage.data(using: .utf8), completion: .contentProcessed({ [weak self] error in
             DispatchQueue.main.async {
                 if let error = error {
                     self?.addError("Send error: \(error.localizedDescription)")
